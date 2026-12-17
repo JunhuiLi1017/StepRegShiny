@@ -354,6 +354,11 @@ ui <- function() {
               rows = 3
             ),
             uiOutput("include_input_ui"),
+            checkboxInput(
+              "hierarchy_input",
+              "Keep model hierarchy: an interaction can enter only after its lower-order terms, which cannot leave while it is in the model",
+              value = FALSE
+            ),
             
             tags$div(
               class = "step-indicator",

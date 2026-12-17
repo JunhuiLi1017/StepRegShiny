@@ -24,7 +24,7 @@ Suggests:
     BiocStyle,
     survival
 Imports:
-    StepReg,
+    StepReg (>= 1.7.0),
     shiny,
     DT,
     shinythemes,

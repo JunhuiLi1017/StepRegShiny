@@ -199,7 +199,8 @@ server <- function(input, output, session) {
           "all variables: y ~ .",
           "all variables except x1: y ~ . - x1",
           "main effects and interaction: y ~ x1*x2",
-          "continuous-nested-within-class effects: y ~ x1 + x1:x2",
+          "interaction only (no main effects): y ~ x1 + x2 + x1:x2",
+          "nested effect, A a factor (x1 slope within each level of A): y ~ A + x1:A",
           "multiple response: cbind(y1, y2) ~ .",
           "no intercept: y ~ . + 0 or y ~ . - 1"
         )
@@ -210,7 +211,8 @@ server <- function(input, output, session) {
           "all variables: y ~ .",
           "all variables except x1: y ~ . - x1",
           "main effects and interaction: y ~ x1*x2",
-          "continuous-nested-within-class effects: y ~ x1 + x1:x2",
+          "interaction only (no main effects): y ~ x1 + x2 + x1:x2",
+          "nested effect, A a factor (x1 slope within each level of A): y ~ A + x1:A",
           "no intercept: y ~ . + 0 or y ~ . - 1"
         )
       },
@@ -220,7 +222,8 @@ server <- function(input, output, session) {
           "all variables: y ~ .",
           "all variables except x1: y ~ . - x1",
           "main effects and interaction: y ~ x1*x2",
-          "continuous-nested-within-class effects: y ~ x1 + x1:x2",
+          "interaction only (no main effects): y ~ x1 + x2 + x1:x2",
+          "nested effect, A a factor (x1 slope within each level of A): y ~ A + x1:A",
           "no intercept: y ~ . + 0 or y ~ . - 1"
         )
       },
@@ -230,7 +233,8 @@ server <- function(input, output, session) {
           "all variables: y ~ .",
           "all variables except x1: y ~ . - x1",
           "main effects and interaction: y ~ x1*x2",
-          "continuous-nested-within-class effects: y ~ x1 + x1:x2",
+          "interaction only (no main effects): y ~ x1 + x2 + x1:x2",
+          "nested effect, A a factor (x1 slope within each level of A): y ~ A + x1:A",
           "no intercept: y ~ . + 0 or y ~ . - 1"
         )
       },
@@ -240,7 +244,8 @@ server <- function(input, output, session) {
           "all variables: y ~ .",
           "all variables except x1: y ~ . - x1",
           "main effects and interaction: y ~ x1*x2",
-          "continuous-nested-within-class effects: y ~ x1 + x1:x2",
+          "interaction only (no main effects): y ~ x1 + x2 + x1:x2",
+          "nested effect, A a factor (x1 slope within each level of A): y ~ A + x1:A",
           "no intercept: y ~ . + 0 or y ~ . - 1"
         )
       },
@@ -250,7 +255,8 @@ server <- function(input, output, session) {
           "all variables: Surv(time, status) ~ .",
           "all variables except x1: Surv(time, status) ~ . - x1",
           "main effects and interaction: Surv(time, status) ~ x1*x2",
-          "continuous-nested-within-class effects: Surv(time, status) ~ x1 + x1:x2",
+          "interaction only (no main effects): Surv(time, status) ~ x1 + x2 + x1:x2",
+          "nested effect, A a factor (x1 slope within each level of A): Surv(time, status) ~ A + x1:A",
           "stratified Cox regression: Surv(time, status) ~ x1 + strata(x2)"
         )
       },
@@ -361,6 +367,7 @@ server <- function(input, output, session) {
         sle = input$sle,
         sls = input$sls,
         include = input$include_input,
+        hierarchy = if (isTRUE(input$hierarchy_input)) "single" else "none",
         test_method_linear = input$Approx_F,
         test_method_glm = input$glm_test,
         test_method_cox = input$cox_test,
