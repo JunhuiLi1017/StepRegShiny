@@ -1,1 +1,2 @@
 ^tools$
+^inst/shiny/rsconnect$

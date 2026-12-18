@@ -1,0 +1,162 @@
+From e11696ba959b98d7de160918f4758cd44f9c7651 Mon Sep 17 00:00:00 2001
+From: JunhuiLi1017 <junhuili@cau.edu.cn>
+Date: Fri, 18 Dec 2026 13:08:05 -0500
+Subject: [PATCH] standalone app: no StepRegShiny dependency on deployment,
+ report.Rmd fallback
+
+- About page reads the version through appVersion(); a literal package name
+  in packageVersion() made rsconnect list StepRegShiny as a dependency of
+  inst/shiny, which shinyapps.io then tried to install from CRAN
+- reportTemplate(): report.Rmd from the installed package, else next to app.R
+  (system.file() is empty in the deployed standalone app, so the report failed)
+---
+ NEWS.md                        |  1 +
+ R/server.R                     |  2 +-
+ R/ui.R                         |  2 +-
+ R/utils.R                      | 29 +++++++++++++++++++++++++++++
+ inst/shiny/server_standalone.R |  2 +-
+ inst/shiny/ui_standalone.R     |  2 +-
+ inst/shiny/utils_standalone.R  | 29 +++++++++++++++++++++++++++++
+ 7 files changed, 63 insertions(+), 4 deletions(-)
+
+diff --git a/NEWS.md b/NEWS.md
+index cdce3cf..91e66d0 100644
+--- a/NEWS.md
++++ b/NEWS.md
+@@ -18,6 +18,7 @@ Requires StepReg (>= 1.7.0).
+ - **FIX**: every analysis with the default 'Test ratio' of 0 failed with "undefined columns selected": since StepReg 1.6.5 the performance table exists only with a test set, and the app called `performance()` unconditionally. The Model Performance tab and the report now ask for a test ratio above 0 instead.
+ - **FIX**: the significance level sliders were defined three times each with the same input ids (`sle`, `sls`); with duplicated ids only one slider is bound, so the value set for multivariate linear or glm/Cox models could be ignored. There is now one slider each.
+ - **FIX**: multivariate formulas (`cbind(y1, y2) ~ ...`) were detected on the right-hand side of the formula only, so the metrics chosen for multivariate models were ignored and the univariate list (usually empty) was passed to `stepwise()`.
++- **FIX**: the standalone app (`inst/shiny`, deployed to shinyapps.io) located `report.Rmd` with `system.file(package = "StepRegShiny")`, which is empty when the package is not installed, so the report download failed there; it now falls back to `report.Rmd` next to `app.R`. The About page no longer names StepRegShiny literally in `packageVersion()`, so deployment does not list StepRegShiny as a dependency.
+ - **FIX**: the HTML report called `plot_grid()` without loading 'cowplot' and failed when rendered from the installed package.
+ - **FIX**: `feature_ratio` is applied by `stepwise()` to the entry steps of forward and bidirection selection; the slider is now shown for both.
+ - **FIX**: tooltips of the significance levels named the wrong tests (Cox entry uses a likelihood ratio test, Gamma removal a Wald t test; "poission").
+diff --git a/R/server.R b/R/server.R
+index bc4491b..c3c14d3 100644
+--- a/R/server.R
++++ b/R/server.R
+@@ -630,7 +630,7 @@ server <- function(input, output, session) {
+     filename = paste0("StepReg_report_", format(Sys.time(), "%Y%m%d%H%M%S"), ".html"),
+     content = function(file) {
+       tempReport <- file.path(tempdir(), "report.Rmd")
+-      file.copy(system.file('shiny/report.Rmd', package='StepRegShiny'), tempReport, overwrite = TRUE)
++      file.copy(reportTemplate(), tempReport, overwrite = TRUE)
+       # Set up parameters to pass to Rmd document
+       params <- list(modelParameters = stepwiseModel()[[4]],
+                      modelVariables = stepwiseModel()[[5]],
+diff --git a/R/ui.R b/R/ui.R
+index bedb622..8cc63e9 100644
+--- a/R/ui.R
++++ b/R/ui.R
+@@ -790,7 +790,7 @@ ui <- function() {
+             tags$h4("Package Information:"),
+             tags$ul(
+               tags$li(paste("StepReg version:", packageVersion("StepReg"))),
+-              tags$li(paste("StepRegShiny version:", tryCatch(as.character(packageVersion("StepRegShiny")), error = function(e) "standalone app"))),
++              tags$li(paste("StepRegShiny version:", appVersion())),
+               tags$li("License: MIT"),
+               tags$li("Maintainer: Junhui Li (junhui.li11@umassmed.edu)")
+             )
+diff --git a/R/utils.R b/R/utils.R
+index a12a7df..6706453 100644
+--- a/R/utils.R
++++ b/R/utils.R
+@@ -153,3 +153,32 @@ stepregCitation <- function(style = c("text", "bibtex")) {
+     "Li J, Hu K, Lu X, Sotelo CB, Nayak S, Lodato MA, Liu W, Zhu LJ (2026). StepReg: A Comprehensive and Intuitive R Package for Stepwise Regression Analysis. The R Journal, 18(1), 188-205. doi:10.32614/RJ-2026-005."
+   })
+ }
++
++#' Version of the App
++#'
++#' The package name is held in a variable: a literal name in packageVersion()
++#' would make deployment tools (rsconnect) list StepRegShiny as a dependency
++#' of the standalone app in inst/shiny, which does not need it.
++#'
++#' @return The installed StepRegShiny version, or "standalone app".
++#'
++#' @noRd
++appVersion <- function() {
++  pkg <- "StepRegShiny"
++  tryCatch(as.character(utils::packageVersion(pkg)), error = function(e) "standalone app")
++}
++
++#' Report Template
++#'
++#' Path of report.Rmd: in the installed package, or next to app.R when the
++#' standalone app is deployed without the package.
++#'
++#' @return A file path.
++#'
++#' @noRd
++reportTemplate <- function() {
++  pkg <- "StepRegShiny"
++  path <- system.file("shiny", "report.Rmd", package = pkg)
++  if (!nzchar(path)) path <- "report.Rmd"
++  path
++}
+diff --git a/inst/shiny/server_standalone.R b/inst/shiny/server_standalone.R
+index d0897d2..b37cb8d 100644
+--- a/inst/shiny/server_standalone.R
++++ b/inst/shiny/server_standalone.R
+@@ -604,7 +604,7 @@ server <- function(input, output, session) {
+     filename = paste0("StepReg_report_", format(Sys.time(), "%Y%m%d%H%M%S"), ".html"),
+     content = function(file) {
+       tempReport <- file.path(tempdir(), "report.Rmd")
+-      file.copy(system.file('shiny/report.Rmd', package='StepRegShiny'), tempReport, overwrite = TRUE)
++      file.copy(reportTemplate(), tempReport, overwrite = TRUE)
+       # Set up parameters to pass to Rmd document
+       params <- list(modelParameters = stepwiseModel()[[4]],
+                      modelVariables = stepwiseModel()[[5]],
+diff --git a/inst/shiny/ui_standalone.R b/inst/shiny/ui_standalone.R
+index aa8d0ae..77dfe7a 100644
+--- a/inst/shiny/ui_standalone.R
++++ b/inst/shiny/ui_standalone.R
+@@ -777,7 +777,7 @@ ui <- function() {
+             tags$h4("Package Information:"),
+             tags$ul(
+               tags$li(paste("StepReg version:", packageVersion("StepReg"))),
+-              tags$li(paste("StepRegShiny version:", tryCatch(as.character(packageVersion("StepRegShiny")), error = function(e) "standalone app"))),
++              tags$li(paste("StepRegShiny version:", appVersion())),
+               tags$li("License: MIT"),
+               tags$li("Maintainer: Junhui Li (junhui.li11@umassmed.edu)")
+             )
+diff --git a/inst/shiny/utils_standalone.R b/inst/shiny/utils_standalone.R
+index a12a7df..6706453 100644
+--- a/inst/shiny/utils_standalone.R
++++ b/inst/shiny/utils_standalone.R
+@@ -153,3 +153,32 @@ stepregCitation <- function(style = c("text", "bibtex")) {
+     "Li J, Hu K, Lu X, Sotelo CB, Nayak S, Lodato MA, Liu W, Zhu LJ (2026). StepReg: A Comprehensive and Intuitive R Package for Stepwise Regression Analysis. The R Journal, 18(1), 188-205. doi:10.32614/RJ-2026-005."
+   })
+ }
++
++#' Version of the App
++#'
++#' The package name is held in a variable: a literal name in packageVersion()
++#' would make deployment tools (rsconnect) list StepRegShiny as a dependency
++#' of the standalone app in inst/shiny, which does not need it.
++#'
++#' @return The installed StepRegShiny version, or "standalone app".
++#'
++#' @noRd
++appVersion <- function() {
++  pkg <- "StepRegShiny"
++  tryCatch(as.character(utils::packageVersion(pkg)), error = function(e) "standalone app")
++}
++
++#' Report Template
++#'
++#' Path of report.Rmd: in the installed package, or next to app.R when the
++#' standalone app is deployed without the package.
++#'
++#' @return A file path.
++#'
++#' @noRd
++reportTemplate <- function() {
++  pkg <- "StepRegShiny"
++  path <- system.file("shiny", "report.Rmd", package = pkg)
++  if (!nzchar(path)) path <- "report.Rmd"
++  path
++}
+-- 
+2.43.0
+

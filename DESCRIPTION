@@ -7,10 +7,6 @@ Authors@R: c(
     person("Junhui", "Li", , "junhui.li11@umassmed.edu", role = c("aut")),
     person("Kai", "Hu", , "kai.hu@umassmed.edu", role = c("aut")),
     person("Xiaohuan", "Lu", , role = c("aut")),
-    person("Sushmita", "N Nayak", , role = c("ctb")),
-    person("Cesar", "Bautista Sotelo", , role = c("ctb")),
-    person("Michael", "A Lodato", , role = c("ctb")),
-    person("Wenxin", "Liu", , role = c("aut")),
     person("Lihua", "Julie Zhu", , role = c("aut"))
   )
 Date: 2026-12-18
@@ -39,6 +35,6 @@ Imports:
     summarytools,
     rmarkdown
 Encoding: UTF-8
-RoxygenNote: 7.3.2
 NeedsCompilation: no
 Repository: CRAN
+Config/roxygen2/version: 8.1.1
