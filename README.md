@@ -15,6 +15,11 @@ StepRegShiny is a companion package to StepReg that provides a comprehensive web
 - Report generation capabilities
 - Model voting across different strategies and metrics
 
+## Online Application
+
+- [StepRegShiny](https://junhuili1017.shinyapps.io/StepRegShiny/) - use the application in a browser without installing R
+- [StepReg](https://junhuili1017.shinyapps.io/StepReg/) - former address, redirects to the StepRegShiny application
+
 ## Installation
 
 ```r
@@ -42,7 +47,7 @@ This package requires the StepReg package to function properly. Make sure you ha
 ## Author
 
 - **Maintainer:** Junhui Li <junhui.li11@umassmed.edu>
-- **Authors:** Junhui Li, Kai Hu, Xiaohuan Lu, Sushmita N Nayak, Cesar Bautista Sotelo, Michael A Lodato, Wenxin Liu, Lihua Julie Zhu
+- **Authors:** Junhui Li, Kai Hu, Xiaohuan Lu, Lihua Julie Zhu
 
 ## License
 
@@ -50,6 +55,7 @@ MIT + file LICENSE
 
 ## Links
 
+- [Online Application](https://junhuili1017.shinyapps.io/StepRegShiny/)
 - [GitHub Repository](https://github.com/JunhuiLi1017/StepRegShiny)
 - [CRAN Package Page](https://CRAN.R-project.org/package=StepRegShiny)
 - [Report Issues](https://github.com/JunhuiLi1017/StepRegShiny/issues)

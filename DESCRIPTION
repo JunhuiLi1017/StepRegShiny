@@ -9,9 +9,15 @@ Authors@R: c(
     person("Xiaohuan", "Lu", , role = c("aut")),
     person("Lihua", "Julie Zhu", , role = c("aut"))
   )
+<<<<<<< HEAD
 Date: 2026-12-18
 Description: A web-based 'shiny' interface for the 'StepReg' package enables stepwise regression analysis across linear, generalized linear (including logistic, Poisson, Gamma, and negative binomial), and Cox models. It supports forward, backward, bidirectional, and best-subset selection under a range of criteria. Formulas can include interactions of continuous and categorical variables and nested effects, with optional enforcement of the model hierarchy and grouped terms that enter and leave the model together. The package also supports stepwise regression to multivariate settings, allowing multiple dependent variables to be modeled simultaneously. Users can explore and combine multiple selection strategies and criteria to optimize model selection. For enhanced robustness, the package offers optional randomized forward selection to reduce overfitting, and a data-splitting workflow for more reliable post-selection inference. Additional features include logging and visualization of the selection process, as well as the ability to export results in common formats.
+=======
+Date: 2025-10-22
+Description: A web-based 'shiny' interface for the 'StepReg' package enables stepwise regression analysis across linear, generalized linear (including logistic, Poisson, Gamma, and negative binomial), and Cox models. It supports forward, backward, bidirectional, and best-subset selection under a range of criteria. The package also supports stepwise regression to multivariate settings, allowing multiple dependent variables to be modeled simultaneously. Users can explore and combine multiple selection strategies and criteria to optimize model selection. For enhanced robustness, the package offers optional randomized forward selection to reduce overfitting, and a data-splitting workflow for more reliable post-selection inference. Additional features include logging and visualization of the selection process, as well as the ability to export results in common formats. An online version of the application is available at <https://junhuili1017.shinyapps.io/StepRegShiny/>.
+>>>>>>> 27c0dbe (1.7.0)
 License: MIT + file LICENSE
+URL: https://github.com/JunhuiLi1017/StepRegShiny, https://junhuili1017.shinyapps.io/StepRegShiny/, https://junhuili1017.shinyapps.io/StepReg/
 BugReports: https://github.com/JunhuiLi1017/StepRegShiny/issues
 VignetteBuilder: knitr
 Suggests:
