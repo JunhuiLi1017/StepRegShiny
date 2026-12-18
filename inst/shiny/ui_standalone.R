@@ -203,6 +203,8 @@ ui <- function() {
                     "remission\t|\tlogit\t\t|\tremiss",
                     "lung\t\t|\tcox\t\t|\ttime and status",
                     "creditCard\t|\tpoisson\t|\treports",
+                    "affairs\t\t|\tpoisson/negbin\t|\taffairs",
+                    "tobacco\t|\tlinear (multivariate)\t|\tcbind(sugar, nicotine)",
                     "------------------------------------------------------"), collapse = "\n"
                   )
                 )
@@ -212,7 +214,9 @@ ui <- function() {
                 "mtcars", 
                 "remission", 
                 "lung",
-                "creditCard")
+                "creditCard",
+                "affairs",
+                "tobacco")
             ),
             
             # Input: Select a file ----
@@ -346,6 +350,23 @@ ui <- function() {
               "Keep model hierarchy: an interaction can enter only after its lower-order terms, which cannot leave while it is in the model",
               value = FALSE
             ),
+            textInput(
+              "group_input",
+              label = tags$span(
+                "Grouped terms (optional)",
+                tags$i(
+                  class = "glyphicon glyphicon-question-sign centered-icon",
+                  style = "color:#0072B2;",
+                  title = paste(c(
+                    "Terms that enter and leave the model together as one candidate, tested jointly.",
+                    "Separate the terms of a group by commas and the groups by semicolons,",
+                    "e.g. x1, x2, x1:x2; x3, x4",
+                    "Every term must be a term of the formula; a term can be in one group only."), collapse = "\n")
+                )
+              ),
+              value = "",
+              placeholder = "x1, x2, x1:x2; x3, x4"
+            ),
             
             tags$div(
               class = "step-indicator",
@@ -395,6 +416,7 @@ ui <- function() {
                 choices = c("AIC", 
                             "AICc",
                             "HQ",
+                            "SBC",
                             "SL"),
                 multiple = TRUE
               )
@@ -453,9 +475,9 @@ ui <- function() {
               )
             ),
             
-            # Display sliderInput for significance level only when SL is selected
+            # one slider each for sle and sls (an input id must be unique)
             conditionalPanel(
-              condition = "input.type === 'linear' && !input.formula_input.includes('cbind(') && input.metric_univariate_linear.indexOf('SL') != -1 && (input.strategy.indexOf('forward') != -1 || input.strategy.indexOf('bidirection') != -1)",
+              condition = "((input.type === 'linear' && !input.formula_input.includes('cbind(') && (input.metric_univariate_linear || []).indexOf('SL') != -1) || (input.type === 'linear' && input.formula_input.includes('cbind(') && (input.metric_multivariate_linear || []).indexOf('SL') != -1) || (input.type !== 'linear' && (input.metric_glm_cox || []).indexOf('SL') != -1)) && ((input.strategy || []).indexOf('forward') != -1 || (input.strategy || []).indexOf('bidirection') != -1)",
               sliderInput(
                 "sle", 
                 label = tags$span(
@@ -463,15 +485,17 @@ ui <- function() {
                   tags$i(
                     class = "glyphicon glyphicon-question-sign centered-icon", 
                     style = "color:#0072B2;",
-                    title = paste(c("Cut-off for 'SL' metric under forward and bidirection strategy. Depending on the type of regression, different tests will be employed to compute the corresponding P-values.",
+                    title = paste(c("Cut-off for the 'SL' metric when a term enters (forward and bidirection). The test depends on the regression type:",
                                     "------------------------------------------------------",
                                     "Type\t\t\t\t|\t\t\t\tTest",
                                     "------------------------------------------------------",
-                                    "linear(univariate)\t|\tF test",
-                                    "linear(multivariate)\t|\tApprox F test",
-                                    "logit/poission/gamma\t|\tRao or LRT Chi-squared",
-                                    "cox\t\t\t\t|\tWald Chi-squared",
-                                    "------------------------------------------------------"), collapse = "\n")
+                                    "linear (univariate)\t|\tF test",
+                                    "linear (multivariate)\t|\tApprox F test",
+                                    "logit/poisson/gamma\t|\tRao score or LRT chi-squared",
+                                    "negbin\t\t\t|\tRao score (theta fixed) or LRT",
+                                    "cox\t\t\t\t|\tLikelihood ratio chi-squared",
+                                    "------------------------------------------------------",
+                                    "Grouped terms are tested jointly."), collapse = "\n")
                   )
                 ),
                 min = 0, 
@@ -481,7 +505,7 @@ ui <- function() {
             ),
             
             conditionalPanel(
-              condition = "input.type === 'linear' && !input.formula_input.includes('cbind(') && input.metric_univariate_linear.indexOf('SL') != -1 && (input.strategy.indexOf('backward') != -1 || input.strategy.indexOf('bidirection') != -1)",
+              condition = "((input.type === 'linear' && !input.formula_input.includes('cbind(') && (input.metric_univariate_linear || []).indexOf('SL') != -1) || (input.type === 'linear' && input.formula_input.includes('cbind(') && (input.metric_multivariate_linear || []).indexOf('SL') != -1) || (input.type !== 'linear' && (input.metric_glm_cox || []).indexOf('SL') != -1)) && ((input.strategy || []).indexOf('backward') != -1 || (input.strategy || []).indexOf('bidirection') != -1)",
               sliderInput(
                 "sls", 
                 label = tags$span(
@@ -489,15 +513,17 @@ ui <- function() {
                   tags$i(
                     class = "glyphicon glyphicon-question-sign centered-icon", 
                     style = "color:#0072B2;",
-                    title = paste(c("Cut-off for 'SL' metric under backward and bidirection strategy. Depending on the type of regression, different tests will be employed to compute the corresponding P-values.",
+                    title = paste(c("Cut-off for the 'SL' metric when a term may leave (backward and bidirection). The test depends on the regression type:",
                                     "------------------------------------------------------",
                                     "Type\t\t\t\t|\t\t\t\tTest",
                                     "------------------------------------------------------",
-                                    "linear(univariate)\t|\tF test",
-                                    "linear(multivariate)\t|\tApprox F test",
-                                    "logit/poission/gamma\t|\tWald Chi-squared",
-                                    "cox\t\t\t\t|\tWald Chi-squared",
-                                    "------------------------------------------------------"), collapse = "\n")
+                                    "linear (univariate)\t|\tF test",
+                                    "linear (multivariate)\t|\tApprox F test",
+                                    "logit/poisson/negbin\t|\tWald chi-squared",
+                                    "gamma\t\t\t|\tWald t test",
+                                    "cox\t\t\t\t|\tWald chi-squared",
+                                    "------------------------------------------------------",
+                                    "Grouped terms are tested jointly (Wald chi-squared)."), collapse = "\n")
                   )
                 ),
                 min = 0, 
@@ -506,105 +532,16 @@ ui <- function() {
               )
             ),
             
+            # S6: number of best models per subset size
             conditionalPanel(
-              condition = "input.type === 'linear' && input.formula_input.includes('cbind(') && input.metric_multivariate_linear.indexOf('SL') != -1 && (input.strategy.indexOf('forward') != -1 || input.strategy.indexOf('bidirection') != -1)",
-              sliderInput(
-                "sle", 
-                label = tags$span(
-                  "significance level for entry", 
-                  tags$i(
-                    class = "glyphicon glyphicon-question-sign centered-icon", 
-                    style = "color:#0072B2;",
-                    title = paste(c("Cut-off for 'SL' metric under forward and bidirection strategy.. Depending on the type of regression, different tests will be employed to compute the corresponding P-values.",
-                                    "------------------------------------------------------",
-                                    "Type\t\t\t\t|\t\t\t\tTest",
-                                    "------------------------------------------------------",
-                                    "linear(univariate)\t|\tF test",
-                                    "linear(multivariate)\t|\tApprox F test",
-                                    "logit/poission/gamma\t|\tRao or LRT Chi-squared",
-                                    "cox\t\t\t\t|\tWald Chi-squared",
-                                    "------------------------------------------------------"), collapse = "\n")
-                  )
-                ),
-                min = 0, 
-                max = 1,
-                value = 0.05
+              condition = "(input.strategy || []).indexOf('subset') != -1",
+              numericInput(
+                "best_n",
+                label = "Best models kept per number of variables (subset)",
+                value = 3,
+                min = 1,
+                step = 1
               )
-            ),
-            
-            conditionalPanel(
-              condition = "input.type === 'linear' && input.formula_input.includes('cbind(') && input.metric_multivariate_linear.indexOf('SL') != -1 && (input.strategy.indexOf('backward') != -1 || input.strategy.indexOf('bidirection') != -1)",
-              sliderInput(
-                "sls", 
-                label = tags$span(
-                  "significance level for stay", 
-                  tags$i(
-                    class = "glyphicon glyphicon-question-sign centered-icon", 
-                    style = "color:#0072B2;",
-                    title = paste(c("Cut-off for 'SL' metric under backward and bidirection strategy. Depending on the type of regression, different tests will be employed to compute the corresponding P-values.",
-                                    "------------------------------------------------------",
-                                    "Type\t\t\t\t|\t\t\t\tTest",
-                                    "------------------------------------------------------",
-                                    "linear(univariate)\t|\tF test",
-                                    "linear(multivariate)\t|\tApprox F test",
-                                    "logit/poission/gamma\t|\tWald Chi-squared",
-                                    "cox\t\t\t\t|\tWald Chi-squared",
-                                    "------------------------------------------------------"), collapse = "\n")
-                  )
-                ), 
-                min = 0, 
-                max = 1, 
-                value = 0.05)
-            ),
-            
-            conditionalPanel(
-              condition = "input.metric_glm_cox.indexOf('SL') != -1 && (input.strategy.indexOf('forward') != -1 || input.strategy.indexOf('bidirection') != -1) && input.type !== 'linear'",
-              sliderInput(
-                "sle", 
-                label = tags$span(
-                  "significance level for entry", 
-                  tags$i(
-                    class = "glyphicon glyphicon-question-sign centered-icon", 
-                    style = "color:#0072B2;",
-                    title = paste(c("Cut-off for 'SL' metric under forward and bidirection strategy.. Depending on the type of regression, different tests will be employed to compute the corresponding P-values.",
-                                    "------------------------------------------------------",
-                                    "Type\t\t\t\t|\t\t\t\tTest",
-                                    "------------------------------------------------------",
-                                    "linear(univariate)\t|\tF test",
-                                    "linear(multivariate)\t|\tApprox F test",
-                                    "logit/poission/gamma\t|\tRao or LRT Chi-squared",
-                                    "cox\t\t\t\t|\tWald Chi-squared",
-                                    "------------------------------------------------------"), collapse = "\n")
-                  )
-                ),
-                min = 0, 
-                max = 1,
-                value = 0.05)
-            ),
-            
-            conditionalPanel(
-              condition = "input.metric_glm_cox.indexOf('SL') != -1 && (input.strategy.indexOf('backward') != -1 || input.strategy.indexOf('bidirection') != -1) && input.type !== 'linear'",
-              sliderInput(
-                "sls", 
-                label = tags$span(
-                  "significance level for stay", 
-                  tags$i(
-                    class = "glyphicon glyphicon-question-sign centered-icon", 
-                    style = "color:#0072B2;",
-                    title = paste(c("Cut-off for 'SL' metric under backward and bidirection strategy. Depending on the type of regression, different tests will be employed to compute the corresponding P-values.",
-                                    "------------------------------------------------------",
-                                    "Type\t\t\t\t|\t\t\t\tTest",
-                                    "------------------------------------------------------",
-                                    "linear(univariate)\t|\tF test",
-                                    "linear(multivariate)\t|\tApprox F test",
-                                    "logit/poission/gamma\t|\tWald Chi-squared",
-                                    "cox\t\t\t\t|\tWald Chi-squared",
-                                    "------------------------------------------------------"), collapse = "\n")
-                  )
-                ),
-                min = 0, 
-                max = 1, 
-                value = 0.05)
             ),
             
             tags$div(
@@ -630,17 +567,17 @@ ui <- function() {
               step = 0.05
             ),
             conditionalPanel(
-              condition = "input.strategy.indexOf('forward') != -1",
+              condition = "((input.strategy || []).indexOf('forward') != -1 || (input.strategy || []).indexOf('bidirection') != -1)",
               sliderInput(
                 "feature_ratio",
                 label = tags$span(
-                  "Feature ratio (forward only)",
+                  "Feature ratio (entry steps)",
                   tags$i(
                     class = "glyphicon glyphicon-question-sign centered-icon",
                     style = "color:#0072B2;",
                     title = paste(c(
                       "Proportion of candidate features sampled uniformly at random",
-                      "during each forward add step (0 < r <= 1). r = 1 disables sampling."), collapse = "\n")
+                      "at each entry step of forward and bidirection selection (0 < r <= 1). r = 1 disables sampling."), collapse = "\n")
                   )
                 ),
                 min = 0.1,
@@ -650,9 +587,40 @@ ui <- function() {
               )
             ),
             
+            conditionalPanel(
+              condition = "input.test_ratio > 0 || input.feature_ratio < 1",
+              numericInput(
+                "seed",
+                label = "Random seed (data splitting and feature sampling)",
+                value = 123,
+                step = 1
+              )
+            ),
             tags$div(
               class = "step-indicator",
-              tags$h5("Step 6: Run Analysis")
+              tags$h5("Step 6: Advanced Options")
+            ),
+            tags$details(
+              tags$summary("Weights and multicollinearity tolerance"),
+              uiOutput("weight_input_ui"),
+              numericInput(
+                "tolerance",
+                label = tags$span(
+                  "Tolerance of multicollinearity",
+                  tags$i(
+                    class = "glyphicon glyphicon-question-sign centered-icon",
+                    style = "color:#0072B2;",
+                    title = "Variables whose columns are linearly dependent at this tolerance (QR decomposition) are removed before selection."
+                  )
+                ),
+                value = 1e-7,
+                min = 0,
+                max = 1
+              )
+            ),
+            tags$div(
+              class = "step-indicator",
+              tags$h5("Step 7: Run Analysis")
             ),
             tags$div(
               style = "display: flex; justify-content: space-between;",
@@ -763,15 +731,15 @@ ui <- function() {
             ),
             tags$h4("Key Features:"),
             tags$ul(
-              tags$li("Multiple stepwise regression types: linear, logistic, Cox proportional hazards, Poisson, and Gamma regression"),
-              tags$li("Multiple stepwise strategies: forward, backward, bidirectional, and subset selection"),
-              tags$li("Various selection criteria: AIC, AICc, BIC, CP, HQ, SL, SBC, IC(1), IC(3/2), adjRsq"),
-              tags$li("Multivariate multiple regression for linear regression"),
-              tags$li("Cox regression with strata() function"),
-              tags$li("Continuous-nested-within-class effects"),
-              tags$li("Comprehensive visualization of selection process"),
-              tags$li("Multiple report output formats: html, docx, pptx, and rtf"),
-              tags$li("Model performance evaluation across different strategies and metrics")
+              tags$li("Regression types: linear (univariate and multivariate), logistic, Cox proportional hazards (with strata()), Poisson, Gamma, and negative binomial"),
+              tags$li("Selection strategies: forward, backward, bidirectional, and best subset"),
+              tags$li("Selection metrics: AIC, AICc, BIC, CP, HQ, SL, SBC, IC(1), IC(3/2), adjRsq"),
+              tags$li("Interactions of continuous and categorical variables, and continuous-nested-within-class effects"),
+              tags$li("Model hierarchy: interactions enter only after their lower-order terms"),
+              tags$li("Grouped terms that enter and leave the model together, with joint tests"),
+              tags$li("Data splitting (train/test) and randomized forward selection"),
+              tags$li("Visualization of the selection process and model performance across strategies and metrics"),
+              tags$li("HTML report of the analysis")
             )
           )
         ),
@@ -784,21 +752,12 @@ ui <- function() {
             tags$p("If you find StepReg useful in your research, please cite:"),
             tags$div(
               style = "background-color: #f8f9fa; padding: 15px; border-left: 4px solid #007bff; margin: 10px 0;",
-              tags$p(
-                paste0("Junhui Li et al. (2025). StepReg: Stepwise Regression Analysis. R package version ", packageVersion("StepReg"), ", "),
-                tags$a(href = "https://CRAN.r-project.org/package=StepReg", "https://CRAN.r-project.org/package=StepReg")
-              )
+              tags$p(stepregCitation("text"))
             ),
             tags$h4("BibTeX Entry:"),
             tags$pre(
               style = "background-color: #f8f9fa; padding: 15px; border-radius: 5px; font-size: 11px;",
-              paste0("@Manual{StepReg2025,
-  title = {StepReg: Stepwise Regression Analysis},
-  author = {Junhui Li, Kai Hu, Xiaohuan Lu, Sushmita N Nayak, Cesar Bautista Sotelo, Michael A Lodato, Wenxin Liu, Lihua Julie Zhu},
-  year = {2025},
-  note = {R package version ", packageVersion("StepReg"), "},
-  url = {https://CRAN.r-project.org/package=StepReg},
-}")
+              stepregCitation("bibtex")
             )
           )
         ),
@@ -817,10 +776,10 @@ ui <- function() {
             ),
             tags$h4("Package Information:"),
             tags$ul(
-              tags$li(paste("Version:", packageVersion("StepReg"))),
+              tags$li(paste("StepReg version:", packageVersion("StepReg"))),
+              tags$li(paste("StepRegShiny version:", tryCatch(as.character(packageVersion("StepRegShiny")), error = function(e) "standalone app"))),
               tags$li("License: MIT"),
-              tags$li("Maintainer: Junhui Li (junhui.li11@umassmed.edu)"),
-              tags$li("Dependencies: R (>= 4.0.0)")
+              tags$li("Maintainer: Junhui Li (junhui.li11@umassmed.edu)")
             )
           )
         )

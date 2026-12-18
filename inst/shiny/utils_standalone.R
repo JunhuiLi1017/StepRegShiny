@@ -107,3 +107,49 @@ createPlot <- function(plot_type_value, var_plot_value, data_value) {
   )
   return(plot_type)
 }
+
+#' Parse Grouped Terms
+#'
+#' Converts the text of the "Grouped terms" box into the \code{group} argument
+#' of \code{\link[StepReg]{stepwise}}: terms of a group are separated by commas
+#' and groups by semicolons.
+#'
+#' @param text Character string, e.g. \code{"x1, x2, x1:x2; x3, x4"}.
+#'
+#' @return \code{NULL} for an empty string, otherwise a list of character vectors.
+#'
+#' @noRd
+parseGroups <- function(text) {
+  if (is.null(text) || !nzchar(trimws(text))) return(NULL)
+  groups <- lapply(strsplit(strsplit(text, ";", fixed = TRUE)[[1]], ",", fixed = TRUE), function(g) {
+    g <- gsub("\\s+", "", g)
+    g[nzchar(g)]
+  })
+  groups <- groups[lengths(groups) > 0]
+  if (length(groups) == 0) NULL else groups
+}
+
+#' StepReg Citation
+#'
+#' Reads the citation of the installed 'StepReg' package.
+#'
+#' @param style Either "text" or "bibtex".
+#'
+#' @return A character string.
+#'
+#' @importFrom utils citation toBibtex
+#'
+#' @noRd
+stepregCitation <- function(style = c("text", "bibtex")) {
+  style <- match.arg(style)
+  tryCatch({
+    cit <- citation("StepReg")
+    if (style == "text") {
+      paste(format(cit, style = "text"), collapse = "\n")
+    } else {
+      paste(toBibtex(cit), collapse = "\n")
+    }
+  }, error = function(e) {
+    "Li J, Hu K, Lu X, Sotelo CB, Nayak S, Lodato MA, Liu W, Zhu LJ (2026). StepReg: A Comprehensive and Intuitive R Package for Stepwise Regression Analysis. The R Journal, 18(1), 188-205. doi:10.32614/RJ-2026-005."
+  })
+}

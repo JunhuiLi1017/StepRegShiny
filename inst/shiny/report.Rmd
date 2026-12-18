@@ -49,7 +49,7 @@ qflextable(params$modelVariables)
 ```{r comment = NA, warning=FALSE, fig.width = 10, fig.height = 6 * nmetric}
 for(i in names(params$selectionPlot)) {
   print(i)
-  print(plot_grid(plotlist = c( rev(params$selectionPlot[[i]])), ncol = 1, rel_heights = c(1, as.numeric(params$relValue))))
+  print(cowplot::plot_grid(plotlist = c( rev(params$selectionPlot[[i]])), ncol = 1, rel_heights = c(1, as.numeric(params$relValue))))
 }
 ```
 
@@ -57,5 +57,9 @@ for(i in names(params$selectionPlot)) {
 
 **Table 4: Model Performance Evaluation Results Across All Combinations of Strategy and Metric**
 ```{r comment = NA}
-qflextable(params$modelPerformance)
+if (is.null(params$modelPerformance)) {
+  cat("Model performance is evaluated on a test set; it was not computed because the test ratio was 0.")
+} else {
+  qflextable(params$modelPerformance)
+}
 ```

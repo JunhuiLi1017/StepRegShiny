@@ -8,7 +8,7 @@
 #' @param output Shiny output object
 #' @param session Shiny session object
 #'
-#' @importFrom shiny reactiveValues observeEvent req renderUI selectInput updateSelectInput showModal modalDialog renderPrint renderPlot renderText downloadHandler eventReactive observe
+#' @importFrom shiny reactiveValues observeEvent req renderUI selectInput updateSelectInput showModal modalDialog renderPrint renderPlot renderText downloadHandler eventReactive observe showNotification tags
 #' @importFrom DT datatable renderDT
 #' @importFrom summarytools dfSummary
 #' @importFrom cowplot plot_grid
@@ -346,6 +346,25 @@ server <- function(input, output, session) {
     })
   })
   
+  # S6: optional weight column (numeric columns of the data)
+  output$weight_input_ui <- renderUI({
+    req(df$data)
+    num_cols <- names(df$data)[vapply(df$data, is.numeric, logical(1))]
+    selectInput(
+      "weight_input",
+      label = tags$span(
+        "Weight variable (optional)",
+        tags$i(
+          class = "glyphicon glyphicon-question-sign centered-icon",
+          style = "color:#0072B2;",
+          title = "Observation weights for weighted linear and generalized linear models. The weight variable is removed from the predictors of a formula with '.'."
+        )
+      ),
+      choices = c("None" = "", num_cols),
+      selected = ""
+    )
+  })
+
   # Perform stepwise regression based on uploaded dataset
   stepwiseModel <- eventReactive(input$run_analysis, {
     # Button states are now controlled by UI logic instead of shinyjs
@@ -367,7 +386,8 @@ server <- function(input, output, session) {
       input$type,
       "linear" = {
         # Check if it's multivariate by looking for cbind in the formula
-        if (grepl("cbind\\(", as.character(formula)[3])) {
+        # S16: cbind() is on the left-hand side of the formula
+        if (grepl("cbind\\(", input$formula_input)) {
           input$metric_multivariate_linear
         } else {
           input$metric_univariate_linear
@@ -384,21 +404,43 @@ server <- function(input, output, session) {
     # if round() = 2, then run make plot twice, so dont update input.
     #updateSelectInput(session, "relative_height", selected = round(rv$nmetric*rv$nvar))
     
-    res <- stepwise(
+    # S6: weight variable, removed from the predictors when the formula uses '.'
+    weight <- NULL
+    if (!is.null(input$weight_input) && nzchar(input$weight_input)) {
+      weight <- df$data[[input$weight_input]]
+      if ("." %in% all.vars(formula[[length(formula)]])) {
+        formula <- as.formula(paste(paste(deparse(formula), collapse = " "), "-", input$weight_input))
+      }
+    }
+    num_or <- function(x, default) if (is.null(x) || is.na(x)) default else x
+
+    res <- tryCatch(
+      stepwise(
         formula = formula,
         data = df$data,
         type = input$type,
         strategy = input$strategy,
         metric = metric,
-        sle = input$sle,
-        sls = input$sls,
+        sle = num_or(input$sle, 0.15),
+        sls = num_or(input$sls, 0.15),
         include = input$include_input,
         hierarchy = if (isTRUE(input$hierarchy_input)) "single" else "none",
+        group = parseGroups(input$group_input),
         test_method_linear = input$Approx_F,
         test_method_glm = input$glm_test,
         test_method_cox = input$cox_test,
+        tolerance = num_or(input$tolerance, 1e-7),
+        weight = weight,
+        best_n = num_or(input$best_n, 3),
         test_ratio = input$test_ratio,
-        feature_ratio = ifelse(any(input$strategy %in% c('forward','bidirection')) && !is.null(input$feature_ratio), input$feature_ratio, 1)
+        feature_ratio = ifelse(any(input$strategy %in% c('forward','bidirection')) && !is.null(input$feature_ratio), input$feature_ratio, 1),
+        seed = num_or(input$seed, 123)
+      ),
+      error = function(e) {
+        # S14: show StepReg's own message instead of a placeholder
+        showNotification(paste("StepReg error:", conditionMessage(e)), type = "error", duration = NULL)
+        stop(e)
+      }
     )
     
     summary_list <- setNames(
@@ -421,7 +463,8 @@ server <- function(input, output, session) {
       attr(res,"nonhidden")
     )
 
-    if(all(input$strategy %in% 'subset') & all(metric %in% 'SL')) {
+    # S15: performance is computed on a test set only (test_ratio > 0)
+    if((all(input$strategy %in% 'subset') & all(metric %in% 'SL')) || is.null(res$performance)) {
       model_performance <- NULL
     } else {
       model_performance <- performance(res)
@@ -445,8 +488,11 @@ server <- function(input, output, session) {
     tryCatch({
       stepwiseModel()[[1]]
     }, error = function(e) {
-      plot(1, 1, type = "n", axes = FALSE, xlab = "", ylab = "")
-      text(1, 1, "Please run the analysis first", col = "blue", cex = 1.2)
+      if (inherits(e, "shiny.silent.error")) {
+        cat("Please run the analysis first")
+      } else {
+        cat("Error:", conditionMessage(e))
+      }
     })
   })
   
@@ -488,6 +534,8 @@ server <- function(input, output, session) {
       metric <- stepwiseModel()[[4]]$metric
       if(all(input$strategy %in% 'subset') & all(metric %in% 'SL')) {
         HTML("<b>Model performance evaluation isn't available for selection strategy 'subset':\n</b>")
+      } else if(is.null(stepwiseModel()[[3]])) {
+        HTML("<b>Model performance is evaluated on a test set: set 'Test ratio (holdout)' above 0 in Step 5 and run the analysis again.\n</b>")
       } else {
         HTML("<b>Model Performance Evaluation Across All Combinations of Strategy and Metric:\n</b>")
       }
@@ -501,7 +549,7 @@ server <- function(input, output, session) {
       req(stepwiseModel())
       # Get the metric from the stepwiseModel results
       metric <- stepwiseModel()[[4]]$metric
-      if(!(all(input$strategy %in% 'subset') & all(metric %in% 'SL'))) {
+      if(!(all(input$strategy %in% 'subset') & all(metric %in% 'SL')) && !is.null(stepwiseModel()[[3]])) {
         DT::datatable(stepwiseModel()[[3]], options = list(scrollX = TRUE))
       }
     }, error = function(e) {
