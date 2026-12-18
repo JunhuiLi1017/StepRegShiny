@@ -604,7 +604,7 @@ server <- function(input, output, session) {
     filename = paste0("StepReg_report_", format(Sys.time(), "%Y%m%d%H%M%S"), ".html"),
     content = function(file) {
       tempReport <- file.path(tempdir(), "report.Rmd")
-      file.copy(system.file('shiny/report.Rmd', package='StepRegShiny'), tempReport, overwrite = TRUE)
+      file.copy(reportTemplate(), tempReport, overwrite = TRUE)
       # Set up parameters to pass to Rmd document
       params <- list(modelParameters = stepwiseModel()[[4]],
                      modelVariables = stepwiseModel()[[5]],

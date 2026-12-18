@@ -153,3 +153,32 @@ stepregCitation <- function(style = c("text", "bibtex")) {
     "Li J, Hu K, Lu X, Sotelo CB, Nayak S, Lodato MA, Liu W, Zhu LJ (2026). StepReg: A Comprehensive and Intuitive R Package for Stepwise Regression Analysis. The R Journal, 18(1), 188-205. doi:10.32614/RJ-2026-005."
   })
 }
+
+#' Version of the App
+#'
+#' The package name is held in a variable: a literal name in packageVersion()
+#' would make deployment tools (rsconnect) list StepRegShiny as a dependency
+#' of the standalone app in inst/shiny, which does not need it.
+#'
+#' @return The installed StepRegShiny version, or "standalone app".
+#'
+#' @noRd
+appVersion <- function() {
+  pkg <- "StepRegShiny"
+  tryCatch(as.character(utils::packageVersion(pkg)), error = function(e) "standalone app")
+}
+
+#' Report Template
+#'
+#' Path of report.Rmd: in the installed package, or next to app.R when the
+#' standalone app is deployed without the package.
+#'
+#' @return A file path.
+#'
+#' @noRd
+reportTemplate <- function() {
+  pkg <- "StepRegShiny"
+  path <- system.file("shiny", "report.Rmd", package = pkg)
+  if (!nzchar(path)) path <- "report.Rmd"
+  path
+}

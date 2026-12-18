@@ -777,7 +777,7 @@ ui <- function() {
             tags$h4("Package Information:"),
             tags$ul(
               tags$li(paste("StepReg version:", packageVersion("StepReg"))),
-              tags$li(paste("StepRegShiny version:", tryCatch(as.character(packageVersion("StepRegShiny")), error = function(e) "standalone app"))),
+              tags$li(paste("StepRegShiny version:", appVersion())),
               tags$li("License: MIT"),
               tags$li("Maintainer: Junhui Li (junhui.li11@umassmed.edu)")
             )
